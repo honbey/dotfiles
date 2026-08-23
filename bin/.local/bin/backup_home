@@ -1,0 +1,307 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Colors for output (matching the style of the root install.sh)
+RED='\033[0;31m'
+GREEN='\033[0;32m'
+YELLOW='\033[0;33m'
+CYAN='\033[0;36m'
+NC='\033[0m'
+
+function info() { echo -e "${GREEN}[INFO]${NC}  $*"; }
+function warn() { echo -e "${YELLOW}[WARN]${NC}  $*"; }
+function err() { echo -e "${RED}[ERROR]${NC} $*"; }
+function step() { echo -e "${CYAN}[STEP]${NC}  $*"; }
+
+function usage() {
+  cat <<EOF
+Usage: $(basename "$0") [OPTIONS]
+
+Backup the home directory: pack selected paths with tar, then compress
+with 7zz (fallback: 7z) into an encrypted 7z archive.
+
+Uses GNU tar incremental mode (-g/--listed-incremental): the first run
+(-F) creates a full backup and a snapshot; later runs only pack changes.
+
+Output file names:
+  home_<user>-<machine-id8>-<date>.tar   (raw tar archive)
+  home_<user>-<machine-id8>-<date>.7z    (encrypted 7z archive, or .7z.001/.002/... when split)
+  home_<user>-<machine-id8>.snap         (snapshot, updated each run)
+  home_<user>-<machine-id8>-<date>.snap  (snapshot copy for restore)
+
+Options:
+  -F, --first-run           Initial full backup (creates the snapshot)
+  -C, --force-full          Force a fresh full backup; if the output dir already
+                            holds backups, start a new chain in a <date> subdir
+  -o DIR, --output-dir DIR  Output directory (default: .)
+  -l N, --mx-level N        7z compression level 0-9 (default: 1)
+  -s SIZE, --split-size SIZE
+                            7z volume size with unit b/k/m/g (e.g. 4g, 512m);
+                            split into volumes; off by default
+  -g, --generate-excluded   Generate ~/.backup_excluded template and exit
+  -G, --generate-metadata   Generate ~/.backup_metadata (needs root/sudo) and exit
+  -h, --help                Show this help
+
+Requires 7zz or 7z on PATH. Run from the home directory.
+
+Restore (in order, oldest first; extract each .7z first):
+  tar --listed-incremental=<date>.snap -xf <date>.tar
+  # split archive: 7zz x <date>.7z.001  (reads all volumes)
+
+Examples:
+  $(basename "$0") -F                      # first full backup
+  $(basename "$0")                         # incremental backup
+  $(basename "$0") -o /backup -l 5         # output dir + mx level 5
+  $(basename "$0") -s 4g                   # split into 4G volumes
+  $(basename "$0") -C -o /backup           # force a new full backup chain
+EOF
+}
+
+OUT_DIR="."
+MX_LEVEL=1
+FIRST_RUN=false
+FORCE_FULL=false
+SPLIT_SIZE=""
+GEN_EXCLUDED=false
+GEN_METADATA=false
+
+# Paths to back up, relative to $HOME (one per line, easy to extend)
+TAR_PATHS=(
+  .backup_excluded .backup_metadata
+  .env .ssh .sqliterc .startup .stow-global-ignore .gnupg .graveyard
+  .cargo .npmrc .config/pip
+  .gitconfig .local.gitconfig
+  .vim .vimrc
+  .config/nvim .local/share/nvim .local/state/nvim
+  .zsh .zsh_history .zshenv .zshrc .local.zsh .local/share/zinit
+  .config/containers .config/ghostty .config/tmux
+  .local/share/zoxide
+  Downloads app data dotfiles kb resources workspace
+)
+
+# Map long options to short ones before getopts.
+# Use printf instead of echo: a bare "-n" would be swallowed by echo.
+set -- $(
+  for arg in "$@"; do
+    case "${arg}" in
+    --help) printf '%s\n' "-h" ;;
+    --first-run) printf '%s\n' "-F" ;;
+    --force-full) printf '%s\n' "-C" ;;
+    --generate-excluded) printf '%s\n' "-g" ;;
+    --generate-metadata) printf '%s\n' "-G" ;;
+    --output-dir=*) printf '%s\n' "-o ${arg#*=}" ;;
+    --output-dir) printf '%s\n' "-o" ;;
+    --mx-level=*) printf '%s\n' "-l ${arg#*=}" ;;
+    --mx-level) printf '%s\n' "-l" ;;
+    --split-size=*) printf '%s\n' "-s ${arg#*=}" ;;
+    --split-size) printf '%s\n' "-s" ;;
+    *) printf '%s\n' "${arg}" ;;
+    esac
+  done
+)
+
+while getopts "ho:l:Fs:gGC" opt; do
+  case "${opt}" in
+  h)
+    usage
+    exit 0
+    ;;
+  F) FIRST_RUN=true ;;
+  C) FORCE_FULL=true ;;
+  g) GEN_EXCLUDED=true ;;
+  G) GEN_METADATA=true ;;
+  o) OUT_DIR="${OPTARG}" ;;
+  l) MX_LEVEL="${OPTARG}" ;;
+  s) SPLIT_SIZE="${OPTARG}" ;;
+  *)
+    usage
+    exit 1
+    ;;
+  esac
+done
+
+if ! [[ "${MX_LEVEL}" =~ ^[0-9]+$ ]] || [[ "${MX_LEVEL}" -gt 9 ]]; then
+  err "invalid --mx-level: ${MX_LEVEL} (expected an integer 0-9)"
+  exit 1
+fi
+
+if [[ -n "${SPLIT_SIZE}" ]] && ! [[ "${SPLIT_SIZE}" =~ ^[1-9][0-9]*[bkmg]?$ ]]; then
+  err "invalid --split-size: ${SPLIT_SIZE} (expected e.g. 4g, 512m, 1k)"
+  exit 1
+fi
+
+# ---------- auxiliary modes (generate helper files, then exit) ----------
+
+function generate_excluded() {
+  local target="${HOME}/.backup_excluded"
+  if [[ -e "${target}" ]]; then
+    err "${target} already exists; delete it first to regenerate"
+    exit 1
+  fi
+  cat >"${target}" <<'EOF'
+.cache
+.local/share/containers
+.local/share/Trash
+.thumbnails
+
+.npm
+.cargo/registry
+.cargo/git
+
+app/web/code/.npm
+app/web/code/.cache
+
+app/ai/llama.cpp/llama.cpp/build
+app/db/valkey/data/dump.rdb
+
+workspace/*/target
+workspace/*/dist
+workspace/*/node_modules
+workspace/*/*/target
+workspace/*/*/dist
+workspace/*/*/node_modules
+workspace/*/*/*/target
+workspace/*/*/*/dist
+workspace/*/*/*/node_modules
+
+resources/models
+
+*/.gnupg/S.*
+*/gnupg.bak/S.*
+
+*.sock
+EOF
+  info "generated ${target}"
+}
+
+function generate_metadata() {
+  local target="${HOME}/.backup_metadata"
+  if [[ -e "${target}" ]]; then
+    err "${target} already exists; delete it first to regenerate"
+    exit 1
+  fi
+  if [[ "$(id -u)" -ne 0 ]]; then
+    err "generating .backup_metadata needs root (reads DMI info); rerun with sudo: sudo $(basename "$0") -G"
+    exit 1
+  fi
+  local machine_id=""
+  if [[ -r /etc/machine-id ]]; then
+    machine_id="$(tr -d '\n' </etc/machine-id)"
+  elif [[ -r /var/lib/dbus/machine-id ]]; then
+    machine_id="$(tr -d '\n' </var/lib/dbus/machine-id)"
+  fi
+  local board_serial product_uuid fallback_id
+  board_serial="$(cat /sys/class/dmi/id/board_serial 2>/dev/null || true)"
+  product_uuid="$(cat /sys/class/dmi/id/product_uuid 2>/dev/null || true)"
+  # Fallback for rootless containers without machine-id/DMI files:
+  # identify the run by hostname + timestamp.
+  fallback_id="$(hostname)-$(date +%Y%m%d%H%M%S)"
+  [[ -n "${machine_id}" ]] || machine_id="${fallback_id}"
+  [[ -n "${board_serial}" ]] || board_serial="${fallback_id}"
+  [[ -n "${product_uuid}" ]] || product_uuid="${fallback_id}"
+  {
+    echo "user: $(id -un)"
+    echo "hostname: $(hostname)"
+    echo "/etc/machine-id: ${machine_id}"
+    echo "/sys/class/dmi/id/board_serial: ${board_serial}"
+    echo "/sys/class/dmi/id/product_uuid: ${product_uuid}"
+  } >"${target}"
+  info "generated ${target}"
+}
+
+if ${GEN_EXCLUDED}; then
+  generate_excluded
+  exit 0
+fi
+if ${GEN_METADATA}; then
+  generate_metadata
+  exit 0
+fi
+
+OUT_DIR="${OUT_DIR/#\~/$HOME}"
+mkdir -p "${OUT_DIR}"
+
+# Prefer 7zz, fall back to 7z; abort early if neither is available.
+SEVENZIP=""
+if command -v 7zz >/dev/null 2>&1; then
+  SEVENZIP="7zz"
+elif command -v 7z >/dev/null 2>&1; then
+  SEVENZIP="7z"
+else
+  err "neither 7zz nor 7z found on PATH; install p7zip first"
+  exit 1
+fi
+
+# machine id: first 8 chars of the /etc/machine-id line in ~/.backup_metadata
+MACHINE_ID="$(awk -F': ' '/\/etc\/machine-id:/{print $2}' ~/.backup_metadata | cut -c1-8)"
+if [[ -z "${MACHINE_ID}" ]]; then
+  err "cannot read machine id from ~/.backup_metadata"
+  exit 1
+fi
+
+USER_NAME="$(id -un)"
+DATE="$(date +%Y%m%d)"
+
+# --force-full: if the output dir already holds backups, start a fresh full
+# chain in a dated subdirectory so the existing chain stays intact.
+if ${FORCE_FULL}; then
+  FIRST_RUN=true
+  if compgen -G "${OUT_DIR}/"*.tar >/dev/null || compgen -G "${OUT_DIR}/"*.snap >/dev/null; then
+    OUT_DIR="${OUT_DIR}/${DATE}"
+    mkdir -p "${OUT_DIR}"
+    info "existing backups found; writing new full backup to ${OUT_DIR}"
+  fi
+fi
+
+BASE="home_${USER_NAME}-${MACHINE_ID}-${DATE}"
+TAR_FILE="${OUT_DIR}/${BASE}.tar"
+SEVENZIP_FILE="${OUT_DIR}/${BASE}.7z"
+SNAP="${OUT_DIR}/home_${USER_NAME}-${MACHINE_ID}.snap"
+SNAP_COPY="${OUT_DIR}/${BASE}.snap"
+
+# Snapshot gates: -F requires no existing snapshot; incremental mode
+# requires one. A same-day rerun would overwrite the archive, so warn.
+if ${FIRST_RUN}; then
+  if [[ -e "${SNAP}" ]]; then
+    err "snapshot ${SNAP} already exists; delete it first to force a fresh full backup"
+    exit 1
+  fi
+else
+  if [[ ! -e "${SNAP}" ]]; then
+    err "no snapshot found; run with -F for the initial full backup"
+    exit 1
+  fi
+fi
+if [[ -e "${TAR_FILE}" ]]; then
+  warn "archive ${TAR_FILE} already exists; same-day rerun overwrites it (keep the -F backup for restore)"
+fi
+
+step "Packing home directory to ${TAR_FILE}"
+
+# Validate paths first; warn about missing ones instead of letting tar fail midway.
+VALID_PATHS=()
+for p in "${TAR_PATHS[@]}"; do
+  if [[ -e "${HOME}/${p}" ]]; then
+    VALID_PATHS+=("${p}")
+  else
+    warn "skipping missing path: ${p}"
+  fi
+done
+
+tar cf "${TAR_FILE}" \
+  -C ~ \
+  -g "${SNAP}" \
+  --exclude-from=.backup_excluded \
+  "${VALID_PATHS[@]}"
+
+# Keep a snapshot copy next to the archive so it can be restored later.
+cp "${SNAP}" "${SNAP_COPY}"
+
+step "Compressing ${TAR_FILE} to ${SEVENZIP_FILE} (mx=${MX_LEVEL}${SPLIT_SIZE:+, split ${SPLIT_SIZE}})"
+if [[ -n "${SPLIT_SIZE}" ]]; then
+  "${SEVENZIP}" a -t7z -mhe=on -p -mx="${MX_LEVEL}" -v"${SPLIT_SIZE}" "${SEVENZIP_FILE}" "${TAR_FILE}"
+  info "backup done: ${SEVENZIP_FILE}.001 (+ $(ls "${SEVENZIP_FILE}".0* 2>/dev/null | wc -l) volumes)"
+else
+  "${SEVENZIP}" a -t7z -mhe=on -p -mx="${MX_LEVEL}" "${SEVENZIP_FILE}" "${TAR_FILE}"
+  info "backup done: ${SEVENZIP_FILE}"
+fi
