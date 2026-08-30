@@ -19,6 +19,89 @@
 - `-n, --dry-run`：仅列出不删除
 - `-h, --help`：查看帮助
 
+## install_brew
+
+安装 Homebrew（缺失时）及脚本内定义的软件包列表。包列表原先放在仓库根目录的 `brew/` 下，
+现已合并进本脚本，`brew/Dockerfile` 不再需要（Linuxbrew 镜像由其他仓库维护）。
+
+安装前会做两层判断，命中任一即跳过，避免与系统自带的版本冲突：
+
+1. 已由 Homebrew 安装
+2. 对应命令已存在于 Homebrew prefix 之外（由系统包管理器或 cargo/npm 等工具链提供）
+
+因此同一台机器上重复执行是安全的。
+
+分组规则：
+
+| 分组 | 安装条件 |
+| --- | --- |
+| common | 总是安装 |
+| macos | 仅 macOS |
+| optional | 需 `-a/--all` |
+| casks | macOS GUI 应用，需 `-c/--casks` 且为 macOS（其他系统会警告跳过） |
+
+条目格式为 `formula[:bin1,bin2]`，`bin` 默认为 formula 名；部分包在不同发行版下的命令名不同
+（如 Debian 的 `fd` 为 `fdfind`、`ripgrep` 为 `rg`），需显式列出备用名。
+
+- `-a, --all`：同时安装 optional 分组
+- `-c, --casks`：安装 macOS casks（仅 macOS）
+- `-n, --dry-run`：仅打印不安装
+- `-v, --verbose`：输出被跳过（已存在）的包
+- `-h, --help`：查看帮助
+
+```bash
+install_brew            # Homebrew + common
+install_brew -a         # 含 optional
+install_brew -a -c      # 全部（含 macOS 应用）
+```
+
+`install.sh --first-run` 现在只负责安装 Homebrew，装包通过调用本脚本完成。
+
+## new_container
+
+快速生成 Podman Quadlet 容器配置（`<name>.container`、`*.env`），省去从现有单元文件复制改写的麻烦。
+
+模板取本仓库 20 个单元文件中**最常使用的配置项**，其余可选项以注释形式输出，按需取消注释即可：
+
+- 直接生成：`Description`、`After`、`StartLimit*`、`Image`、`ContainerName`、`EnvironmentFile`、
+  `PublishPort`、`Network`、`PodmanArgs`、`LogDriver`、`StopTimeout`、`Health*`、
+  `Restart`、`RestartSec`、`WantedBy`
+- 注释形式：`Exec`、`StopSignal`、`User`、`HealthStartPeriod`、`Secret`、`Tmpfs`、`Volume`
+
+`*.env` 默认只写入 `TZ=Asia/Shanghai`。
+
+`_data.volume` 与 `.conf.d/` **默认不生成**，对应的 `Volume=` 行以注释输出；需生成时传 `-V` / `-C`，
+此时 Volume 行会自动启用并创建文件（`.conf.d/` 带 `.gitkeep`）。
+
+网络 IP 沿用仓库约定：`-p` 指定的 4 位宿主端口 `ABCD` 映射为 `10.26.AB.CD`，
+例如 `-p 1040` 得到 `ip=10.26.10.40`；未指定 `-p` 时 `PublishPort` / `Network` 以注释加占位符输出。
+
+选项需写在 NAME 之前（与 `install.sh` 一致）。
+
+- `-i IMAGE, --image IMAGE`：容器镜像（默认 `docker.io/library/NAME:latest`）
+- `-D DESC, --description DESC`：Unit 描述（默认 `NAME container service`）
+- `-p PORT, --port PORT`：宿主端口，4 位数字，同时用于推导网络 IP
+- `-P PORT, --container-port PORT`：容器端口（默认 8080）
+- `-I IP, --ip IP`：手动指定 IP，覆盖 `-p` 推导结果
+- `-c N, --cpus N`：CPU 限制（默认 1）
+- `-m SIZE, --memory SIZE`：内存上限（默认 256m）
+- `-r SIZE, --memory-reservation SIZE`：内存软限制（默认 16m）
+- `-u USER, --user USER`：容器用户 `uid:gid`
+- `-V, --volume`：生成 `<name>_data.volume` 并启用对应 Volume 行
+- `-C, --conf-d`：生成 `<name>.conf.d/` 并启用对应 Volume 行
+- `-d DIR, --dir DIR`：输出目录（默认 `~/.config/containers/systemd`，支持 `~` 展开）
+- `-f, --force`：覆盖已存在文件
+- `-n, --dry-run`：仅打印不写入
+- `-v, --verbose`：写入时同时打印内容
+- `-h, --help`：查看帮助
+
+```bash
+new_container -i docker.io/neosmemo/memos:stable -p 1090 -P 5230 -V memos
+new_container -p 1200 -P 3000 -c 4 -m 4g -V -C grafana
+```
+
+生成后需执行 `systemctl --user daemon-reload` 才能启动。
+
 ## backup_home
 
 我已经把数据从 /opt/data 完全迁移到了 `$HOME`，顺便弄个备份脚本。
