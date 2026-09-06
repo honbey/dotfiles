@@ -9,3 +9,6 @@
 *.conf.d/*
 !*.conf.d
 !*.conf.d/.gitkeep
+
+# add by git add -f
+!code-server.conf.d/entrypoint.d/rm_cnb_extension.sh

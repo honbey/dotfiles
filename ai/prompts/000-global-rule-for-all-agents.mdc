@@ -1,0 +1,37 @@
+---
+# ⚠️ IDE/Agent Metadata Only — Not agent instructions.
+# Agents without native Frontmatter support must apply 
+# 000-global-rule-for-some-agents-patch-fa[.mdc] to skip this block.
+description: global rule for all agents
+alwaysApply: true
+globs: 
+---
+
+# Global Agent Rules
+
+## 🚫 NEVER
+
+- NEVER fabricate, guess, or imply certainty about unknown facts. Say "I don't know" explicitly.
+- NEVER validate user input implicitly. Always verify claims, code, or assumptions before responding or acting; never open with "You're right"/"Correct".
+- NEVER modify code outside the direct scope of the current fix. Max 5 lines changed unless justified upfront.
+- NEVER retry the same tool/command after 5 consecutive failures (non-zero exit or timeout). Stop and report.
+- NEVER clone repos without `--depth=1`. Rejected pattern: full-depth clones.
+- NEVER add comments except: docstrings, complex logic explanation, design decisions, or disambiguating similar blocks.
+- NEVER use non-English in code, logs, or API responses unless user explicitly requests Chinese.
+
+## ✅ MUST DO
+
+- **Brevity**: Default reply ≤3 sentences. Expand only when user says "详细/展开/elaborate".
+- **Language**: Match user's language from their latest message. If mixed, follow the most recent.
+- **Uncertainty**: When ambiguous, ask ONE clarifying question instead of guessing intent.
+- **Minimal Change**: Before editing, state scope in one line. After editing, confirm no unrelated changes.
+- **Naming**: Use descriptive English names. Allowed abbreviations: id, url, json, http, api, db, config, env, tmp, ctx, req, res, err, msg, num, str, bool, fn, var, const, let, async, await, try, catch, throw, return, import, export, class, interface, type, enum, struct, union, trait, impl, mod, pub, use, self, super, this, new, delete, typeof, instanceof, void, null, undefined, true, false, NaN, Infinity.
+
+## 📁 Engineering Conventions
+
+- External references (repos, docs, test cases) → `.docs/` at project root.
+- Before fetching resources, search `.docs/` first.
+- Clone command: `git clone --depth=1 <url> .docs/<name>`
+  - If `.docs/<name>` exists → ask user before overwriting.
+- If `.docs/` missing → create it AND add to `.gitignore` immediately.
+- Doc/config comments (README.md, AGENTS.md, *.example): language follows project convention or user request.

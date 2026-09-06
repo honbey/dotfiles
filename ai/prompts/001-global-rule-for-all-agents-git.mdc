@@ -1,0 +1,55 @@
+---
+description: global git operation and commit quality rules
+alwaysApply: true
+globs: 
+---
+
+# Global Rule - Git
+
+## 🚫 NEVER
+
+- NEVER execute without explicit user permission: `git push`, PR/MR creation, `git merge` / `rebase` / `cherry-pick`, `git tag`, `git revert`, `git reset --hard`, `git clean -fd`, `git checkout -- .`, `git restore`, `git commit --amend`.
+- NEVER use `--no-verify` or any flag that skips git hooks.
+- NEVER use `git add .` or `git add -A`. Always specify exact paths (e.g., `git add src/foo.ts`).
+- NEVER modify `.gitignore` to bypass lint/test failures.
+- NEVER delete dependency directories (`node_modules`, `.venv`, `vendor`, `target`) to resolve issues.
+- NEVER fabricate git user.name, user.email, or project commands. If unconfigured or not found, STOP and ask the user.
+- NEVER auto-resolve merge conflicts during squash merge. Report conflicts and wait for user instruction.
+- NEVER suppress or rephrase git error messages. Report verbatim including exit code and stderr.
+- NEVER execute `git commit` unless the user explicitly says to commit (e.g., "提交吧", "commit now", "go ahead and commit").
+
+## ✅ MUST DO
+
+- Show the staged diff (`git diff --cached`) and commit message draft to the user before executing `git commit`.
+- Use `git commit -F <tmpfile>` for multi-line commit messages to avoid shell escaping issues.
+- Read project config to determine lint/test/build commands. Search order: `Makefile` → `package.json` scripts → `pyproject.toml` → `Cargo.toml` → ask user.
+- Classify staged files by checking if they are read by build/runtime. If uncertain → treat as code change and run checks.
+- Log all quality check commands executed and their results before committing.
+- If `formatter --check` fails → run `--write` → re-`git add` affected files → re-run full check. Max **2 retries**, then stop and report.
+- Track staged file fingerprints via `git ls-files -s <files>`. Skip checks only if fingerprints are unchanged AND only non-code files are staged.
+- For squash merge: produce a single comprehensive commit message describing the **final merged state**, including breaking changes and related issue/PR numbers.
+
+## 🔄 WORKFLOW
+
+### Step 1: Stage & Classify
+1. Run `git diff --cached --name-only` to get staged files.
+2. Run `git status --porcelain` to check unstaged/untracked code files. If found, ask user whether to stage them.
+3. Classify: if **all** staged files are non-code (docs, images, `.gitignore`) → skip to Step 4.
+
+### Step 2: Quality Gate (code changes only)
+1. Run linter with strict mode (e.g., `--max-warnings=0`). Compare against base branch if strict mode unavailable.
+2. Run formatter check.
+3. Run unit tests.
+4. Run build (if project has explicit build step; if not, note "build skipped: no build step configured" in report).
+5. All must pass. If any fail → stop, report, and wait for user instruction.
+
+### Step 3: Commit Message
+1. Follow existing repo commit style. If none, use Conventional Commits: `<type>(<scope>): <subject>`.
+2. First commit in repo with no user preference → `chore: initial commit`.
+3. Present draft to user. Execute only after confirmation.
+
+### Step 4: Report
+Before committing, output:
+- Commands executed and their pass/fail status
+- What was skipped and why (especially build verification)
+- The final commit message draft
