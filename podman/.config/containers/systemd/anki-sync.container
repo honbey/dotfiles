@@ -5,7 +5,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=quay.io/honbey/anki-sync:26.8.8-39e4b0b4
+Image=docker.cnb.cool/honbey/cnb-dev-env/images/anki-sync:26.09.4
 
 ContainerName=anki-sync
 
