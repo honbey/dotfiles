@@ -5,7 +5,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=docker.io/victoriametrics/victoria-logs:v1.53.0
+Image=docker.io/victoriametrics/victoria-logs:v1.54.0
 
 ContainerName=victoria-logs
 
@@ -28,9 +28,8 @@ PodmanArgs=--memory-reservation=64m
 
 LogDriver=journald
 
-#HealthCmd=wget --no-verbose --tries=1 --spider http://127.0.0.1:9428/health
-HealthCmd=["./victoria-logs-prod", "-version"]
-#HealthStartPeriod=10s
+HealthCmd=["/victoria-logs-prod", "-healthcheck", "-httpListenAddr=:9428"]
+HealthStartPeriod=10s
 HealthInterval=60s
 HealthTimeout=5s
 HealthRetries=3

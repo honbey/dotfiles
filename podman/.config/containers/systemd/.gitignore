@@ -11,4 +11,4 @@
 !*.conf.d/.gitkeep
 
 # add by git add -f
-!code-server.conf.d/entrypoint.d/rm_cnb_extension.sh
+!code-server.conf.d/entrypoint.d/link_codebuddy_rules.sh

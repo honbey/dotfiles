@@ -1,13 +1,13 @@
 [Unit]
-Description=NanoBot (Xiao T) container service
+Description=NanoBot (z1) container service
 After=network.target
 StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=quay.io/honbey/nanobot:26.8.8-bd8d3ad5
+Image=docker.cnb.cool/honbey/cnb-dev-env/images/nanobot:0.4.1
 
-ContainerName=nanobot-t
+ContainerName=nanobot-z1
 
 Exec=gateway \
      --config /config/config.json
@@ -15,10 +15,10 @@ Exec=gateway \
 #StopSignal=SIGINT
 StopTimeout=10
 
-EnvironmentFile=%h/.config/containers/systemd/nanobot-t.env
+EnvironmentFile=%h/.config/containers/systemd/nanobot-z1.env
 
-Volume=./nanobot-t.conf.d:/config:Z
-Volume=nanobot-t_data.volume:/nanobot/workspace:Z
+Volume=./nanobot-z1.conf.d:/config:Z
+Volume=nanobot-z1_data.volume:/nanobot/workspace:Z
 
 PublishPort=127.0.0.1:1160:8765
 #PublishPort=127.0.0.1:1161:18790

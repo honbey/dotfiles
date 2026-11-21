@@ -30,7 +30,9 @@ return {
         {
           "<leader>fe",
           function()
-            Snacks.explorer({ cwd = LazyVim.root() })
+            local root = LazyVim.root()
+            local show = vim.fs.basename(root) == "dotfiles"
+            Snacks.explorer({ cwd = root, hidden = show, ignored = show })
           end,
           desc = "Explorer (root dir ^cwd)",
         },
