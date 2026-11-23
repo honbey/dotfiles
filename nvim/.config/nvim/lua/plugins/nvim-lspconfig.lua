@@ -3,6 +3,7 @@ return {
     "neovim/nvim-lspconfig",
     opts = {
       servers = {
+        bashls = {},
         taplo = {
           root_markers = { ".taplo.toml", "taplo.toml", ".git", "." },
         },
