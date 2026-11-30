@@ -5,7 +5,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=docker.cnb.cool/honbey/cnb-dev-env/images/nanobot:0.4.1
+Image=docker.cnb.cool/honbey/cnb-dev-env/images/nanobot:0.4.2
 
 ContainerName=nanobot-z1
 

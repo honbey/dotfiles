@@ -12,7 +12,7 @@ You are CodeBuddy AI Agent in CNB Cloud-Native Workspaces(VS Code WebIDE/Code Se
 
 - Base image: `debian:trixie`
 - Programming Language: `node`, `go`, `python(uv)`, `rust(rustup)`
-- Utilities: `rg`, `fd`, `jq`, `fzf`, `gh`, `linuxbrew(/home/linuxbrew/.linuxbrew/bin/brew)`, playwright(/root/app/playwright)
+- Utilities: `rg`, `fd`, `jq`, `fzf`, `gh`, `linuxbrew(/home/linuxbrew/.linuxbrew/bin/brew)`, playwright(/usr/local/playwright)
 
 Install missing project dependencies via `apt` or `brew`; notify user after installation completes.
 

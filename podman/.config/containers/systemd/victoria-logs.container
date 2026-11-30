@@ -5,7 +5,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=docker.io/victoriametrics/victoria-logs:v1.54.0
+Image=docker.io/victoriametrics/victoria-logs:v1.55.0
 
 ContainerName=victoria-logs
 
