@@ -10,6 +10,69 @@ Android: 输入法为[小企鹅输入法](https://fcitx.cn)，加载 [Rime 插�
 
 Windows: 输入法为[小狼毫 - Weasel](https://github.com/rime/weasel)。
 
+## 功能说明
+
+说明下当前 Rime 配置的提供除拼音输入外的额外功能。
+
+### 输入
+
+- **中英混输**：拼音中直接打英文单词（melt_eng 次翻译器）。
+- **大写字母造句**：Shift + 字母输入大写，大写字母参与造句，
+  如 `zuogeDNAjiance` → 做个DNA检测、`sanDdayin` → 3D打印。
+  词库内置 M1-M4、1G-5G、2D-4D 等词条。
+- **超级简拼**：取每字首字母，如 `bjtq` → 北京天气；zh/ch/sh 视为整体，如 `chsh` → 城市。
+- **自动纠错**：键位打错自动纠正，如 `hzi` → zhi、`wie` → wei。
+- **错音错字提示**：候选词后以 `[拼音]` 注释提示易错音（corrector.lua）。
+- **英文自动大写**（autocap_filter.lua）。
+- **降低短单词位置**（reduce_english_filter.lua）：
+  输入 `rug` 得到「1.如果 2.rug」而非英文置顶。
+
+### 符号与反查
+
+- **v 符号**：`v` 前缀输出符号集（symbols_v.yaml，将默认 `/` 前缀改为了 `v`）。
+- **拆字反查**：`uU` 前缀 + 拆字拼音，可打出不会读音的字（radical_pinyin）。
+- **辅码**：`` ` `` 引导符配合 search.lua 查词，可切换单字/词语优先。
+
+### Lua 扩展（输入触发词后候选输出）
+
+| 触发词 | 输出 |
+| --- | --- |
+| `rq` / `sj` / `xq` | 日期 / 时间 / 星期 |
+| `dt` / `ts` | ISO 8601 时间 / 时间戳 |
+| `rqzh` / `rqen` | 中文日期 / 英文日期 |
+| `nl` 或 `N+公历日期` | 农历 / 公历转农历 |
+| `uuid` | 随机 UUID |
+| `U+码点` | Unicode 字符，如 `U41` → A |
+| `R+数字` | 数字、金额大写，如 `R1024` → 壹仟零贰拾肆 |
+| `cC+表达式` | 计算器，如 `c1+2*3` |
+
+### 开关
+
+| 开关 | 快捷键 | 状态 |
+| --- | --- | --- |
+| 中英标点 | `Ctrl+Shift+3` | 已启用 |
+| 简/繁切换 | `Ctrl+Shift+4` | 已启用 |
+| 中/英切换 | `Ctrl+Shift+2` | 默认注释，由 fcitx5 的 Ctrl+Space 管理 |
+| 半角/全角 | `Ctrl+Shift+5` | 默认注释，通过 fcitx5 托盘菜单切换 |
+| 💀/😄 emoji | 无 | 无快捷键，通过 fcitx5 托盘菜单切换 |
+
+默认开关状态：简体、😄 emoji 开、中英标点、半角。
+
+### 编辑键
+
+- 回车：上屏原始输入；Ctrl+回车：上屏转换后文本
+- Ctrl+退格：删除一个音节；Ctrl+Delete：删除/降权候选项
+- 辅码引导符 `` ` ``（key_binder/search）
+
+### Linux 部署
+
+`rime/install.sh fcitx5`（仅显式传入 `fcitx5` 参数时执行，需 Debian/Ubuntu 且有 GUI 环境）：
+
+- 安装 `fcitx5 + fcitx5-rime`，写入输入法环境变量
+- 将 rime 配置部署到 `~/.local/share/fcitx5/rime` 并用 `rime_deployer` 编译
+- fcitx5 配置与主题以符号链接（`ln -sfn`）方式接入，来源为仓库 `fcitx5/` 目录
+- 其他子命令：`dicts [cn|en]`（更新词库）、`custom_phrase`、`export`、`all`（默认）
+
 ## 主要配置
 
 目前就用全拼，删除双拼以及拆字相关的配置。

@@ -75,3 +75,6 @@ $RECYCLE.BIN/
 
 *.local
 !bin/.local
+!bin/.local
+!fcitx5/.local/
+!fcitx5/.local/**

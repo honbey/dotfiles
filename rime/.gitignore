@@ -24,6 +24,9 @@ rime-*.tar.gz
 8105.dict.yaml
 base.dict.yaml
 others.dict.yaml
+41448.dict.yaml
+tencent.dict.yaml
 cn_en.txt
+cn_en_*.txt
 en.dict.yaml
 en_ext.dict.yaml
