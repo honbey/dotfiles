@@ -8,7 +8,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=docker.io/timberio/vector:0.62.X-debian
+Image=docker.io/timberio/vector:0.63.X-debian
 
 ContainerName=vector
 
@@ -26,7 +26,8 @@ Volume=vector_data.volume:/var/lib/vector:Z
 Volume=/var/log/journal:/var/log/journal:ro,Z
 Volume=%h/app/nginx/logs:/logs/nginx:Z
 
-PublishPort=127.0.0.1:1210:9001
+PublishPort=127.0.0.1:1210:8686
+PublishPort=127.0.0.1:1211:4318
 
 Network=10_26_0_1.network:ip=10.26.12.10
 
@@ -36,8 +37,8 @@ PodmanArgs=--memory-reservation=16m
 
 LogDriver=journald
 
-#HealthCmd=wget --no-verbose --tries=1 --spider http://127.0.0.1:9001/health
-HealthCmd=bash -c 'exec 3<>/dev/tcp/127.0.0.1/9001'
+#HealthCmd=wget --no-verbose --tries=1 --spider http://127.0.0.1:8686/health
+HealthCmd=bash -c 'exec 3<>/dev/tcp/127.0.0.1/8686'
 #HealthStartPeriod=10s
 HealthInterval=60s
 HealthTimeout=5s

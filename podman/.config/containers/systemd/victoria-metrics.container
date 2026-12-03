@@ -9,7 +9,7 @@ Image=docker.io/victoriametrics/victoria-metrics:v1.157.0
 
 ContainerName=victoria-metrics
 
-Exec=-storageDataPath=/var/lib/victoria -retentionPeriod=365d
+Exec=-storageDataPath=/var/lib/victoria -retentionPeriod=3y
 
 StopTimeout=10
 
