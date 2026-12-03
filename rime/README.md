@@ -114,11 +114,6 @@ ALL_PROXY=socks5h://127.0.0.1:1085 ./install.sh configs
 
 ## 主要配置
 
-目前就用全拼，删除双拼以及拆字相关的配置。
-拆字很酷，但不习惯，生僻字百度一下，还可以问 AI 😄。
-
-精简了一些用不到的配置。
-
 ### 字体与主题
 
 使用 [LXGW WenKai](https://github.com/lxgw/LxgwWenKai) 字体，打字时感觉一下就文艺起来了。
