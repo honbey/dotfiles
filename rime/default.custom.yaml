@@ -1,0 +1,30 @@
+# 本地补丁：default.yaml 由上游维护（./install.sh configs 会覆盖），改动写在这里
+# 上游：https://github.com/iDvel/rime-ice
+
+patch:
+  # 只用雾凇全拼；t9、双拼方案文件未保留
+  schema_list:
+    - schema: rime_ice
+
+  menu/page_size: 6 # 候选词个数（上游默认 5）
+
+  # 方案选单只用 F4，ctl+` 等交给系统/终端
+  switcher/hotkeys:
+    - F4
+
+  # 反引号保持原样，不映射为间隔号 ·
+  "punctuator/half_shape/`": "`"
+
+  # Emacs 风格编辑键，上游已移除，这里保留
+  key_binder/bindings/+:
+    - { when: composing, accept: Control+p, send: Up }
+    - { when: composing, accept: Control+n, send: Down }
+    - { when: composing, accept: Control+b, send: Left }
+    - { when: composing, accept: Control+f, send: Right }
+    - { when: composing, accept: Control+a, send: Home }
+    - { when: composing, accept: Control+e, send: End }
+    - { when: composing, accept: Control+d, send: Delete }
+    - { when: composing, accept: Control+k, send: Shift+Delete }
+    - { when: composing, accept: Control+h, send: BackSpace }
+    - { when: always, accept: Control+g, send: Escape }
+    - { when: always, accept: Control+bracketleft, send: Escape }

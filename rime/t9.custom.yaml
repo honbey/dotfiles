@@ -1,0 +1,5 @@
+# 本地补丁：t9.schema.yaml 由上游维护（./install.sh configs 会覆盖），改动写在这里
+# t9 通过 __include 复用 rime_ice.schema.yaml，但补丁不会继承，故此处单独关闭用户词典
+
+patch:
+  translator/enable_user_dict: false

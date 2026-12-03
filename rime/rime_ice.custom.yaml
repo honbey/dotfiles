@@ -1,0 +1,6 @@
+# 本地补丁：rime_ice.schema.yaml 由上游维护（./install.sh configs 会覆盖），改动写在这里
+# 上游：https://github.com/iDvel/rime-ice
+
+patch:
+  # 完全禁用用户词典：不学习、不使用用户词频，候选顺序固定
+  translator/enable_user_dict: false

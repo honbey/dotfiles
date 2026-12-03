@@ -1,6 +1,5 @@
 {
   "extras": [
-    "lazyvim.plugins.extras.editor.fzf",
     "lazyvim.plugins.extras.lang.toml"
   ],
   "install_version": 8,
