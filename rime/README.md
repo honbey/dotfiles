@@ -2,7 +2,10 @@
 
 使用基于 [Rime 中州韵输入引擎](https://rime.im/)的输入法的配置文件夹。
 
-输入方案采用[雾凇拼音](https://github.com/iDvel/rime-ice)，直接修改配置文件而没有使用 `patch` 。
+输入方案采用[雾凇拼音](https://github.com/iDvel/rime-ice)。
+
+上游维护的文件保持原样，本地改动全部写在 `*.custom.yaml` 补丁里，
+`./install.sh configs` 可整份覆盖上游文件而不丢失自定义配置（详见[上游同步与本地补丁](#上游同步与本地补丁)）。
 
 macOS: 输入法为[鼠须管 - Squirrel](https://github.com/rime/squirrel)。
 
@@ -71,7 +74,43 @@ Windows: 输入法为[小狼毫 - Weasel](https://github.com/rime/weasel)。
 - 安装 `fcitx5 + fcitx5-rime`，写入输入法环境变量
 - 将 rime 配置部署到 `~/.local/share/fcitx5/rime` 并用 `rime_deployer` 编译
 - fcitx5 配置与主题以符号链接（`ln -sfn`）方式接入，来源为仓库 `fcitx5/` 目录
-- 其他子命令：`dicts [cn|en]`（更新词库）、`custom_phrase`、`export`、`all`（默认）
+- 其他子命令：`dicts [cn|en]`（更新词库）、`configs`（同步上游配置）、
+  `custom_phrase`、`export`、`all`（默认）
+
+### 上游同步与本地补丁
+
+三类文件分开管理，避免每次同步上游都要手工合并：
+
+1. **上游托管**（`./install.sh configs` 直接覆盖，不要手改）：
+   `default.yaml`、`rime_ice.schema.yaml`、`melt_eng.schema.yaml`、
+   `radical_pinyin.schema.yaml`、`radical_pinyin.dict.yaml`、`t9.schema.yaml`、
+   `symbols_caps_v.yaml`、`lua/`、`opencc/`。
+2. **本地补丁**（本地偏好只写在这里）：
+   - `default.custom.yaml`：候选数、方案列表、方案选单快捷键、反引号、Emacs 编辑键
+   - `rime_ice.custom.yaml`：关闭动态词频（用户词典）
+   - `t9.custom.yaml`：同上（方案之间不继承补丁）
+3. **本地独占**（上游没有或已完全改写，同步时不覆盖）：
+  `squirrel.yaml`、`weasel.yaml`（Catppuccin 主题与字体）、
+  `symbols_v.yaml`（自定义 v 符号集，上游更新时手工合并，见下）、
+  `rime_ice.dict.yaml` / `melt_eng.dict.yaml`（只多了自定义词库的 import 行）、
+   `cn_dicts/{custom,ext}`、`en_dicts/en_custom`、`custom_phrase.txt`。
+
+补丁语法是 Rime 自带的 `patch:`，列表用 `key/+` 追加、`key/-` 删除。
+同步后重新编译即可：`./install.sh configs && ./install.sh fcitx5`。
+
+带本地改动的上游文件（`symbols_v.yaml`、`rime_ice.dict.yaml`、`melt_eng.dict.yaml`）
+不会被覆盖：`configs` 会把上游版本放进 `sync/`（已 gitignore）并提示差异行数，
+对比后手工合并即可。
+
+```sh
+diff -u sync/symbols_v.yaml symbols_v.yaml   # 看上游改了什么
+```
+
+直连 GitHub 慢时可以走代理（`curl` 会自动读取代理环境变量）：
+
+```sh
+ALL_PROXY=socks5h://127.0.0.1:1085 ./install.sh configs
+```
 
 ## 主要配置
 
@@ -89,6 +128,9 @@ Windows: 输入法为[小狼毫 - Weasel](https://github.com/rime/weasel)。
 就想着去项目主页搜一搜看有没有适配。
 
 ### 完全禁用用户词典
+
+在 `rime_ice.custom.yaml` 与 `t9.custom.yaml` 中设置 `translator/enable_user_dict: false`，
+不生成也不再读取 `*.userdb`，候选顺序固定。
 
 因为个人输入习惯的原因，有时莫名奇妙就打完拼音就直接空格了，如果启用用户词典的话，
 词频会动态调整，有时就会输错了。而对于不在首选项的字，大概率是退格重新打再选一次。

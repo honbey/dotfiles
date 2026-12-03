@@ -19,15 +19,18 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${SCRIPT_DIR}"
 
 RIME_ICE_BASE="${RIME_ICE_BASE:-https://raw.githubusercontent.com/iDvel/rime-ice/refs/heads/main}"
+RIME_ICE_ARCHIVE="${RIME_ICE_ARCHIVE:-https://codeload.github.com/iDvel/rime-ice/tar.gz/refs/heads/main}"
 
 # Colors for output (matching the style of the root install.sh)
 RED='\033[0;31m'
 GREEN='\033[0;32m'
 CYAN='\033[0;36m'
+YELLOW='\033[0;33m'
 NC='\033[0m'
 
 function info() { echo -e "${GREEN}[INFO]${NC}  $*"; }
 function err() { echo -e "${RED}[ERROR]${NC} $*"; }
+function warn() { echo -e "${YELLOW}[WARN]${NC}  $*"; }
 function step() { echo -e "${CYAN}[STEP]${NC}  $*"; }
 
 function usage() {
@@ -36,19 +39,22 @@ Usage: $(basename "$0") [COMMAND]
 
 Commands:
   dicts [cn|en]    Download/update dicts from rime-ice
+  configs          Sync upstream configs (schema/default/lua/opencc), local tweaks stay in *.custom.yaml
   custom_phrase    Generate custom_phrase.txt (not tracked by git)
-  all              Run dicts then custom_phrase (default)
+  all              Run dicts, configs then custom_phrase (default)
   fcitx5           Set up fcitx5 + rime, includes all (Debian/Ubuntu with GUI only)
   export           Pack configs into rime-<timestamp>.tar.gz (no build dir)
   -h, --help       Show this help
 
 Env:
-  RIME_ICE_BASE   Dict source URL prefix (default: GitHub raw of rime-ice main)
+  RIME_ICE_BASE     Dict source URL prefix (default: GitHub raw of rime-ice main)
+  RIME_ICE_ARCHIVE  Repo archive URL for configs (default: codeload tar.gz of main)
 
 Examples:
-  $(basename "$0")            # update all dicts
-  $(basename "$0") dicts cn   # update Chinese dicts only
-  $(basename "$0") fcitx5     # set up fcitx5 + rime
+  $(basename "$0")             # update dicts + configs
+  $(basename "$0") dicts cn    # update Chinese dicts only
+  $(basename "$0") configs     # sync upstream yaml/lua/opencc only
+  $(basename "$0") fcitx5      # set up fcitx5 + rime
 EOF
 }
 
@@ -57,6 +63,27 @@ EOF
 # File list: only files maintained upstream by rime-ice; local custom/ext are untouched
 CN_DICTS=(8105.dict.yaml base.dict.yaml others.dict.yaml)
 EN_DICTS=(cn_en.txt en.dict.yaml en_ext.dict.yaml)
+
+# Config files maintained upstream: overwritten on sync. Never edit them locally,
+# put local tweaks in <name>.custom.yaml patches instead (see README).
+UPSTREAM_CONFIGS=(
+  default.yaml
+  rime_ice.schema.yaml
+  melt_eng.schema.yaml
+  radical_pinyin.schema.yaml
+  radical_pinyin.dict.yaml
+  t9.schema.yaml
+  symbols_caps_v.yaml
+)
+# Directories synced wholesale from upstream (nothing local lives inside)
+UPSTREAM_DIRS=(lua opencc)
+# Upstream files carrying local edits: never overwritten. On sync the upstream copy
+# is put in sync/ and drift is reported, so upstream changes can be merged by hand.
+LOCAL_MERGE_FILES=(
+  symbols_v.yaml
+  rime_ice.dict.yaml
+  melt_eng.dict.yaml
+)
 
 # Download a single file: fetch <subdir> <filename>
 function fetch() {
@@ -107,6 +134,91 @@ function update_dicts() {
   info "All dicts are up to date."
 }
 
+# ---------- upstream config sync ----------
+
+# Overwrite upstream-maintained configs with the latest rime-ice archive.
+# Local tweaks live in *.custom.yaml patches, so this is safe to run repeatedly.
+function update_configs() {
+  command -v curl >/dev/null || { err "curl is required but not found."; exit 1; }
+  command -v tar >/dev/null || { err "tar is required but not found."; exit 1; }
+
+  local tmp members=() f d n missing=0
+  tmp="$(mktemp -d)"
+
+  step "Downloading configs from ${RIME_ICE_ARCHIVE}"
+  if ! curl -fsSL --connect-timeout 15 --max-time 300 --retry 3 --retry-delay 1 \
+      -o "${tmp}/src.tar.gz" "${RIME_ICE_ARCHIVE}"; then
+    err "failed to download ${RIME_ICE_ARCHIVE}"
+    rm -rf "${tmp}"
+    return 1
+  fi
+
+  # Extract only what we manage; a directory pattern also pulls in its contents
+  for f in "${UPSTREAM_CONFIGS[@]}" "${LOCAL_MERGE_FILES[@]}"; do
+    members+=("*/${f}")
+  done
+  for d in "${UPSTREAM_DIRS[@]}"; do
+    members+=("*/${d}")
+  done
+  if ! tar -xzf "${tmp}/src.tar.gz" -C "${tmp}" --strip-components=1 \
+      --wildcards "${members[@]}"; then
+    err "failed to extract ${RIME_ICE_ARCHIVE}"
+    rm -rf "${tmp}"
+    return 1
+  fi
+
+  for f in "${UPSTREAM_CONFIGS[@]}"; do
+    if [[ -f "${tmp}/${f}" ]]; then
+      \cp -f "${tmp}/${f}" "${f}"
+      info "synced ${f}"
+    else
+      err "missing in upstream archive: ${f}"
+      missing=1
+    fi
+  done
+
+  # Directories are replaced wholesale
+  for d in "${UPSTREAM_DIRS[@]}"; do
+    if [[ -d "${tmp}/${d}" ]]; then
+      rm -rf "${d}"
+      \cp -a "${tmp}/${d}" "${d}"
+      info "synced ${d}/"
+    else
+      err "missing in upstream archive: ${d}/"
+      missing=1
+    fi
+  done
+
+  # Keep LF endings: core.autocrlf=input + safecrlf would refuse to stage CRLF files
+  sed -i 's/\r$//' "${UPSTREAM_CONFIGS[@]}"
+  find lua -name '*.lua' -type f -exec sed -i 's/\r$//' {} +
+
+  # Local-owned files with local edits: keep the upstream copy for a manual merge
+  for f in "${LOCAL_MERGE_FILES[@]}"; do
+    if [[ ! -f "${tmp}/${f}" ]]; then
+      err "missing in upstream archive: ${f}"
+      missing=1
+      continue
+    fi
+    mkdir -p sync
+    \cp -f "${tmp}/${f}" "sync/${f}"
+    n="$(diff -u "sync/${f}" "${f}" | grep -c '^[+-][^+-]' || true)"
+    if ((n > 0)); then
+      warn "${f}: 本地与上游有 ${n} 行差异（含自定义），未覆盖；diff -u sync/${f} ${f} 查看"
+    else
+      info "${f}: 与上游一致"
+    fi
+  done
+
+  rm -rf "${tmp}"
+
+  if ((missing)); then
+    err "Some upstream configs are missing, check the archive layout."
+    return 1
+  fi
+  info "Upstream configs synced. Local tweaks are in *.custom.yaml."
+}
+
 # ---------- custom_phrase generation ----------
 
 # custom_phrase.txt is not tracked by git, so it does not exist after
@@ -146,6 +258,7 @@ function export_config() {
   tar -czf "${tmp_archive}" \
       --exclude='build' \
       --exclude='.git' \
+      --exclude='sync' \
       --exclude='*.tar.gz' \
       --exclude='cn_dicts/41448.dict.yaml' \
       --exclude='cn_dicts/tencent.dict.yaml' \
@@ -302,6 +415,9 @@ function setup_fcitx5() {
     info "dicts already present, skip downloading (run 'dicts' to update manually)"
   fi
 
+  # Config sync is best-effort here: an offline install still deploys local files
+  update_configs || err "config sync failed, deploying local files as-is"
+
   if [[ ! -f custom_phrase.txt ]]; then
     gen_custom_phrase
   fi
@@ -320,11 +436,13 @@ function main() {
   local cmd="${1:-all}"
   case "${cmd}" in
     dicts) update_dicts "${2:-all}" ;;
+    configs) update_configs ;;
     custom_phrase) gen_custom_phrase ;;
     export) export_config ;;
     fcitx5) setup_fcitx5 ;;
     all)
       update_dicts "${2:-all}"
+      update_configs
       gen_custom_phrase
       ;;
     -h|--help|help) usage ;;

@@ -4,7 +4,6 @@ dist/
 build/
 sync/
 *.userdb/
-*.custom.yaml
 installation.yaml
 user.yaml
 
