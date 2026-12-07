@@ -32,8 +32,8 @@ PublishPort=127.0.0.1:1211:4318
 Network=10_26_0_1.network:ip=10.26.12.10
 
 PodmanArgs=--cpus=2
-PodmanArgs=--memory=1g
-PodmanArgs=--memory-reservation=16m
+PodmanArgs=--memory=2g
+PodmanArgs=--memory-reservation=32m
 
 LogDriver=journald
 

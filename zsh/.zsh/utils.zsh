@@ -69,56 +69,6 @@ function y() {
   yazi "$@"
 }
 
-### ls/eza
-if (($+commands[eza])); then
-  alias ls='eza --group-directories-first'
-  alias la='eza -A --group-directories-first'
-  alias ll='eza -Alh --group-directories-first --git'
-  alias l.='eza -d .*'
-  alias l='eza -alF --group-directories-first'
-else
-  alias ls='ls --color=auto'
-  alias la='ls -A'
-  alias ll='ls -Ahl'
-  alias l.='ls -d .*'
-  alias l='ls -alF'
-fi
-
-### grep/ripgrep
-# Translate the grep flags rg spells differently, hand the rest to real grep.
-function grep() {
-  emulate -L zsh
-  if ((! $+commands[rg])); then
-    command grep "$@"
-    return
-  fi
-  local -a args
-  local arg cleaned
-  for arg in "$@"; do
-    case "$arg" in
-    -E | --extended-regexp | -r | -R | --recursive) ;; # rg's defaults
-    -[A-Za-z]*)
-      case "$arg" in
-      *h*)
-        command grep "$@"
-        return
-        ;; # grep -h: no filename
-      *)
-        cleaned="${arg//[ErR]/}" # -E/-r/-R differ in rg
-        [[ "$cleaned" == "-" ]] || args+=("$cleaned")
-        ;;
-      esac
-      ;;
-    --*)
-      command grep "$@"
-      return
-      ;; # long options differ, let grep parse
-    *) args+=("$arg") ;;
-    esac
-  done
-  command rg --no-line-number --no-heading --with-filename "${args[@]}"
-}
-
 ### dl: du/dust
 if (($+commands[dust])); then
   alias dl='dust -d 1'
@@ -126,8 +76,53 @@ else
   alias dl='du -h --max-depth=1'
 fi
 
-### calculator
-function c() {
+### calculator: bc front-end with input normalization
+#   c 2**10        # ** as power          -> 1024
+#   c 3x4          # x as multiply        -> 12
+#   c 3(4x5)       # implicit multiply    -> 60
+#   c '(5x4)3'     # implicit multiply    -> 60
+#   c 1,000.5      # thousands comma      -> 1000.5
+#   c 1.5e-9       # scientific notation  -> 0.0000000015
+#   c 2pi          # pi                   -> 2*(4*a(1))
+#   c 'r=5; r^2'   # bc vars / multi statements
+# Whitespace and junk chars are dropped; bc -l functions (sqrt, s/c/l/e/a/j) usable.
+# Interactive unquoted ** and ( work via the `c` alias (noglob). BC_SCALE tunes precision.
+function _calculator() {
+  emulate -L zsh
+  setopt extendedglob
+  local -a match mbegin mend
   local scale="${BC_SCALE:-10}"
-  bc -l <<<"scale=$scale; $*"
+  local expr="${*}"
+
+  expr="${expr//[[:space:]]/}" # join args, drop whitespace
+  expr="${expr//,/}"           # thousands separators
+  expr="${expr//\*\*/^}"       # ** -> ^
+  expr="${expr//[xX]/*}"       # x/X -> *
+  expr="${expr//pi/(4*a(1))}"  # pi -> 4*atan(1)
+  expr="${expr//PI/(4*a(1))}"
+  expr="${expr//(#b)(<->)[eE]+(<->)/${match[1]}e${match[2]}}"                    # 1e+5 -> 1e5
+  expr="${expr//(#b)(<->)[eE](-)#(<->)/${match[1]}*10^(${match[2]}${match[3]})}" # 1.5e-9 -> 1.5*10^(-9)
+  expr="${expr//(#b)\)[eE](-)#(<->)/)*10^(${match[1]}${match[2]})}"              # )e3 -> )*10^(3)
+  expr="${expr//(#b)(<->)([a-z]##)\(/${match[1]}*${match[2]}(}"                  # 2sqrt( -> 2*sqrt(
+  expr="${expr//(#b)(<->)\(/${match[1]}*(}"                                      # 3( -> 3*(
+  expr="${expr//\)\(/)*(}"                                                       # )( -> )*(
+  expr="${expr//(#b)\)(<->)/)*${match[1]}}"                                      # )3 -> )*3
+  expr="${expr//[!0-9.+*\/%^()a-z;=-]/}"                                         # drop illegal chars ('/' escaped)
+
+  if [[ -z $expr ]]; then
+    print -u2 'usage: c <expression>   e.g. c 2**10'
+    return 1
+  fi
+
+  local out
+  out=$(bc -l <<<"scale=$scale; $expr" 2>&1) # bc exits 0 even on syntax errors -> inspect text
+  local -l lc="$out"
+  if [[ $lc == *error* || $lc == *warning* || $lc == *illegal* || $lc == *divide* ]]; then
+    print -u2 "c: bc failed, converted expr: $expr"
+    print -u2 -- "$out"
+    return 1
+  fi
+  print -r -- "$out"
 }
+function c() { _calculator "$@"; } # script-safe entry point
+alias c='noglob _calculator'       # interactive: unquoted ** and ( survive globbing
