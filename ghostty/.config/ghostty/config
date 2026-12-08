@@ -18,3 +18,5 @@ theme = catppuccin-frappe.conf
 auto-update = off
 
 shell-integration-features = ssh-terminfo,ssh-env
+
+keybind = shift+enter=text:\x1b\r
