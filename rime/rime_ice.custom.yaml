@@ -4,3 +4,9 @@
 patch:
   # 完全禁用用户词典：不学习、不使用用户词频，候选顺序固定
   translator/enable_user_dict: false
+  # 置顶候选（只提升已有候选的顺序，不自创编码）
+  # 格式：编码<Tab>字词1<Space>字词2 ...
+  pin_cand_filter/+:
+    - b	吧
+    - ba	吧
+    - l	了

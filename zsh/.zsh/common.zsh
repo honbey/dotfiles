@@ -14,6 +14,7 @@ setopt alwaystoend
 setopt no_auto_remove_slash
 
 # Aliases
+alias ls='ls --color=auto' la='ls -A' ll='ls -Ahl' l.='ls -d .*' l='ls -alF'
 alias cp='cp -iv'
 alias diff='diff --color=auto'
 # `..` is covered by autocd; `...` is not a directory, so keep the alias.
