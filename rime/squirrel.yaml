@@ -24,7 +24,7 @@ show_notifications_when: appropriate
 # ascii_mode、inline、no_inline、vim_mode 等等设定
 # 可参考 /Library/Input Methods/Squirrel.app/Contents/SharedSupport/squirrel.yaml
 app_options:
-  com.mitchellh.ghostty:
+  com.github.wez.wezterm:
     ascii_mode: true # 开启默认英文
     vim_mode: true # 退出插入模式后切换英文
   net.ankiweb.dtop:

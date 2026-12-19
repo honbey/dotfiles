@@ -5,7 +5,7 @@ StartLimitIntervalSec=60
 StartLimitBurst=3
 
 [Container]
-Image=docker.io/jevolk/tuwunel:main
+Image=ghcr.io/matrix-construct/tuwunel:latest
 
 ContainerName=tuwunel
 

@@ -1,0 +1,9 @@
+{
+  "workspace.library": [
+    "./"
+  ],
+  "runtime.version": "Lua 5.4",
+  "workspace.maxPreload": 50,
+  "workspace.preloadFileSize": 500,
+  "diagnostics.workspaceDelay": 3000
+}

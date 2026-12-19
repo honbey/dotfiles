@@ -9,7 +9,10 @@ Image=docker.io/victoriametrics/victoria-logs:v1.55.0
 
 ContainerName=victoria-logs
 
-Exec=-storageDataPath=/var/lib/victoria -retentionPeriod=181d -retention.maxDiskSpaceUsageBytes=20GiB
+Exec=-storageDataPath=/var/lib/victoria \
+     -retentionPeriod=181d \
+     -retention.maxDiskSpaceUsageBytes=20GiB \
+     -inmemoryDataFlushInterval=1m
 
 StopTimeout=10
 

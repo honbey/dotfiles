@@ -22,11 +22,6 @@ alias diff='diff --color=auto'
 alias ...='cd ../..'
 alias :q='exit' :wq='exit'
 
-# ENV
-[[ -f "${HOME}/.env" ]] && source "${HOME}/.env"
-# Custom config for specific machine
-[[ -f "${HOME}/.local.zsh" ]] && source "${HOME}/.local.zsh"
-
 ### Functions
 # Add path to PATH, like fish's `add_user_path`.
 #   $1 string: directory path
@@ -50,8 +45,6 @@ function add_path() {
     return 0
   fi
 }
-# .local/bin
-[[ -d "${HOME}/.local/bin" ]] && add_path "${HOME}/.local/bin"
 
 function add_fpath() {
   [[ -d "$1" ]] || return -1
@@ -95,3 +88,8 @@ function _cached_eval() {
   fi
   source "$cache_file"
 }
+
+# local ENV/config
+[[ -f "${HOME}/.local.zsh" ]] && source "${HOME}/.local.zsh"
+# .local/bin
+[[ -d "${HOME}/.local/bin" ]] && add_path "${HOME}/.local/bin"
