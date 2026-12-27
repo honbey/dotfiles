@@ -5,6 +5,8 @@
 vim.g.mapleader = " "
 vim.g.maplocalleader = " "
 
+vim.g.lazyvim_lua_lsp = "emmylua_ls"
+
 vim.opt.clipboard = "unnamedplus"
 vim.opt.termguicolors = true
 

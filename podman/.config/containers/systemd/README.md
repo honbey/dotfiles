@@ -1,8 +1,11 @@
 # Podman Containers with Quadlet
 
+> 本文档已过时，需要更新
+
 使用 [Quadlet](https://docs.podman.io/en/latest/markdown/podman-systemd.unit.5.html) 以 systemd user unit 的方式管理容器，无需 podman compose。
 
 系统以及 Podman 版本信息：
+
 ```text
 > cat /etc/os-release
 PRETTY_NAME="Debian GNU/Linux 13 (trixie)"
@@ -10,7 +13,7 @@ NAME="Debian GNU/Linux"
 VERSION_ID="13"
 VERSION="13 (trixie)"
 VERSION_CODENAME=trixie
-DEBIAN_VERSION_FULL=13.6
+DEBIAN_VERSION_FULL=13.8
 ID=debian
 HOME_URL="https://www.debian.org/"
 SUPPORT_URL="https://www.debian.org/support"
@@ -81,14 +84,7 @@ git add -f podman/.config/containers/systemd/<name>.container
 | `:Z` | 私有 | 仅当前容器可访问 |
 | `:z` | 共享 | 多个容器可共同访问 |
 
-因此默认一律用 `:Z`，**只有确实需要跨容器共享时才降级为 `:z`**。本目录唯一的 `:z` 用例是
-`code-server`，其 `dotfiles`、`workspace` 等共享目录会同时挂载给多个 code-server 容器
-（详见 [code-server](#code-server)）：
-
-```conf
-Volume=code-server_data.volume:/root:Z
-Volume=%h/workspace:/root/workspace:z
-```
+因此默认一律用 `:Z`，**只有确实需要跨容器共享时才降级为 `:z`**。
 
 同一份数据混用 `:Z` 与 `:z` 会导致后者覆盖前者的标签，使私有标签失效——共享同一目录时，
 相关容器必须统一使用 `:z`。
@@ -100,10 +96,12 @@ Volume=%h/workspace:/root/workspace:z
 ### 开机自启
 
 `<name>.container` 中的：
+
 ```conf
 [Install]
 WantedBy=default.target
 ```
+
 会让容器开机自动启动，但首次创建 `<name>.container` 后还是得
 `systemctl --user start <name>.service` 才能启动容器。
 
@@ -155,56 +153,47 @@ systemctl --user start anki-sync.service
 
 | 服务 | 宿主端口 | IP | 镜像 | CPU / 内存 |
 | --- | --- | --- | --- | --- |
-| anki-sync | 1030 | 10.26.10.30 | `quay.io/honbey/anki-sync:26.8.8-39e4b0b4` | 1 / 256m |
-| code-server | 1040 | 10.26.10.40 | `quay.io/honbey/playground:26.8.28-code-server` | 6 / 12g |
+| anki-sync | 1030 | 10.26.10.30 | `docker.cnb.cool/honbey/my-dev-env/images/anki-sync:latest` | 1 / 256m |
+| my-dev-env | 1040 | 10.26.10.40 | `docker.cnb.cool/honbey/my-dev-env:latest` | 6 / 12g |
 | valkey | 1050 | 10.26.10.50 | `docker.io/valkey/valkey:9-alpine` | 2 / 2g |
 | authelia | 1060 | 10.26.10.60 | `docker.io/authelia/authelia:master` | 2 / 2g |
 | dufs | 1070 | 10.26.10.70 | `docker.io/sigoden/dufs:latest` | 1 / 1g |
 | clash | 1080 | 10.26.10.80 | `quay.io/honbey/playground:clash-1.18` | 0.5 / 256m |
 | memos | 1090 | 10.26.10.90 | `docker.io/neosmemo/memos:stable` | 1 / 1g |
 | ntfy | 1100 | 10.26.11.0 | `docker.io/binwiederhier/ntfy:latest` | 1 / 256m |
-| tuwunel | 1110 | 10.26.11.10 | `docker.io/jevolk/tuwunel:main` | 1 / 512m |
-| searxng | 1120 | 10.26.11.20 | `docker.io/searxng/searxng:2026.8.16-b2da6b90f` | 2 / 2g |
-| mcp-searxng | 1129 | 10.26.11.29 | `docker.io/isokoliuk/mcp-searxng:latest` | 0.5 / 256m |
+| tuwunel | 1110 | 10.26.11.10 | `ghcr.io/matrix-construct/tuwunel:main` | 1 / 512m |
+| searxng | 1120 | 10.26.11.20 | `docker.io/searxng/searxng:2026.12.6` | 2 / 2g |
 | vaultwarden | 1130 | 10.26.11.30 | `docker.io/vaultwarden/server:latest` | 1 / 1g |
-| rustfs | 1140 / 1141 | 10.26.11.40 | `docker.io/rustfs/rustfs:1.0.0-rc.4` | 2 / 2g |
+| rustfs | 1140 / 1141 | 10.26.11.40 | `docker.io/rustfs/rustfs:latest` | 2 / 2g |
 | postgres | 1150 | 10.26.11.50 | `docker.io/library/postgres:18-alpine` | 2 / 2g |
-| nanobot-t | 1160 | 10.26.11.60 | `quay.io/honbey/nanobot:26.8.8-bd8d3ad5` | 1 / 1g |
-| victoria-metrics | 1170 | 10.26.11.70 | `docker.io/victoriametrics/victoria-metrics:v1.150.0` | 2 / 2g |
-| victoria-logs | 1180 | 10.26.11.80 | `docker.io/victoriametrics/victoria-logs:v1.52.0` | 4 / 4g |
-| loki | 1190 | 10.26.11.90 | `docker.io/grafana/loki:3.7.7` | 4 / 4g |
-| grafana | 1200 | 10.26.12.0 | `docker.io/grafana/grafana:13.2-slim` | 4 / 4g |
-| vector | 1210 | 10.26.12.10 | `docker.io/timberio/vector:0.58.X-debian` | 2 / 1g |
+| victoria-traces | 1160 | 10.26.11.60 | | 1 / 1g |
+| victoria-metrics | 1170 | 10.26.11.70 | `docker.io/victoriametrics/victoria-metrics:v1.158.0` | 2 / 2g |
+| victoria-logs | 1180 | 10.26.11.80 | `docker.io/victoriametrics/victoria-logs:v1.55.0` | 4 / 4g |
+| loki | 1190 | 10.26.11.90 | `docker.io/grafana/loki:3.7.11` | 4 / 4g |
+| grafana | 1200 | 10.26.12.0 | `docker.io/grafana/grafana:13.4-slim` | 4 / 4g |
+| vector | 1210 | 10.26.12.10 | `docker.io/timberio/vector:0.63.X-debian` | 2 / 1g |
 
 ### 启动依赖
 
-- `mcp-searxng` → `searxng`
 - `grafana` → `loki`
 - `vector` → `loki`、`victoria-logs`、`victoria-metrics`
 
-### code-server
+### my-dev-env
 
-半隔离的远程开发环境。镜像基于 `docker.io/codercom/code-server:latest` 自定义构建，
-集成了 Rust、C、Python、Node、Go 语言环境，以及 DeepSeek Harness、AtomCode、OpenCode 等辅助编程工具。
+半隔离的远程开发环境，集成了 Rust、C、Python、Node、Go 语言环境，以及 AI 辅助编程工具。
 
 用途有两点：
 
 1. 作为 WebIDE，方便远程开发
-2. 为 AI agent 辅助编程提供隔离环境
+2. 提供隔离环境使用 AI
 
-之所以是“半隔离”是因为容器直接共享宿主机的部分目录（语言工具链与缓存），
-而不是各自复制一份以便减少重复文件占用磁盘空间。
+之所以是“半隔离”是因为容器直接共享宿主机的部分目录， 而不是各自复制一份以便减少重复文件占用磁盘空间。
 
 | 类别 | 目录 | 标志 |
 | --- | --- | --- |
-| 私有 | `code-server_data.volume:/root` | `Z` |
-| 共享 | `%h/dotfiles`、`%h/workspace`、`%h/resources` | `z` |
-| 共享（工具链） | `%h/.cargo`、`%h/.rustup`、`%h/.go`、`%h/.npm` | `z` |
-| 共享（LSP） | `%h/.local/share/nvim/mason/packages` | `z` |
-| 共享（其他） | `%h/.cache`、`/home/linuxbrew` | `z` |
-
-`dotfiles`、`workspace` 等目录会同时挂载给多个 code-server 容器，因此必须使用共享标签 `:z`，
-这也是本目录唯一使用 `:z` 的场景。资源限制为 6 核 / 12G（宿主机为 8C32G），是本机分配资源最多的容器服务。
+| 私有 | `my-dev-env_data.volume:/workspace` | `Z` |
+| 私有（其他） | `/path/to/hdd/my-dev-env/.cache` ... | `Z` |
+| 共享 | `/path/to/hdd/my-dev-env/share` ... | `z` |
 
 ## 部署
 
@@ -259,6 +248,6 @@ systemctl --user start <name>.service
 
 ## 注意事项
 
-- `code-server` 以 `--auth=none` 运行，且挂载了宿主 `dotfiles`、`workspace`、`~/.cargo`、`~/.npm` 等目录，依赖上层代理 Nginx 配合 Authelia 认证。
+- `my-dev-env` 以 `--auth=none` 运行，依赖上层代理 Nginx 配合 Authelia 认证。
 - `dufs` 默认以 `-A` 匿名可写方式运行，需要鉴权时应改用 `Exec=` 中的注释行并配置 `ADMIN` / `SYNC1` / `USER1`，依赖上层代理 Nginx 配合 Authelia 认证。
 - `vector` 读取宿主 `/var/log/journal`（用户日志，系统日志无权限）及 `~/app/nginx/logs` 采集日志。
